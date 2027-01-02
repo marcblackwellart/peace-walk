@@ -4,6 +4,34 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Peace Walk · L.A.</title>
+<meta name="description" content="Help Michael Brown get home across Los Angeles for his burrito. A free browser game where every level is a hand-drawn painting by artist Marc Blackwell.">
+<link rel="canonical" href="https://marcblackwellart.github.io/peace-walk/">
+<meta name="theme-color" content="#0a0612">
+
+<!-- how the link looks when it's posted anywhere -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Marc Blackwell Art">
+<meta property="og:title" content="Peace Walk — a video game by artist Marc Blackwell">
+<meta property="og:description" content="Michael Brown is walking home across LA. There's a burrito waiting. Every level is a hand-drawn painting. Free, plays in your browser.">
+<meta property="og:url" content="https://marcblackwellart.github.io/peace-walk/">
+<meta property="og:image" content="https://marcblackwellart.github.io/peace-walk/preview.jpg">
+<meta property="og:image:secure_url" content="https://marcblackwellart.github.io/peace-walk/preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Peace Walk — Michael Brown throwing a peace sign against a hand-drawn neon Los Angeles skyline">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Peace Walk — a video game by artist Marc Blackwell">
+<meta name="twitter:description" content="Michael Brown is walking home across LA. There's a burrito waiting. Every level is a hand-drawn painting.">
+<meta name="twitter:image" content="https://marcblackwellart.github.io/peace-walk/preview.jpg">
+<meta name="twitter:image:alt" content="Peace Walk key art — Michael Brown against a neon hand-drawn LA skyline">
+
+<!-- saved to a phone home screen -->
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Peace Walk">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
 <style>
@@ -123,7 +151,7 @@ const GRAV=2200,JUMP=780;
 let dodges=0,levelDodges=0,shake=0,best=0;
 let banner="",bannerT=0,flash=0,done=false;
 let hitMsg="",hitKind="poop";
-let deaths=0, strikeOut=false;
+let deaths=0;
 const TIPS=['TIP: TAP TWICE TO DOUBLE JUMP HIGHER','TIP: ALIENS FLY HIGH — STAY ON THE GROUND','TIP: JUMP WHEN THE RED RING PULSES','TIP: JUMP A LITTLE EARLY, NOT LATE','TIP: TENTS ARE WIDE — DOUBLE JUMP THEM','TIP: JUMP OVER THE GREEN BEAM POOL','TIP: RED EYES? JUMP THE HOT SPOTS'];
 let forceNoTrash=false;
 let bubbleText="",bubbleT=0;
@@ -164,6 +192,7 @@ function addScore(n,x,y,txt){
 const DECOR=[];  // drifting cut-out artwork in the sky (showcase)
 const HERO_X=()=>W*0.30;
 
+const DEAD_HOLD=0.9;   // how long the death beat lasts before you're running again
 let introT=0;
 let babyY=0, babyVy=0;   // baby hovers & follows with lag
 const dust=[];for(let i=0;i<24;i++)dust.push({x:Math.random(),y:Math.random(),r:1+Math.random()*2.5,c:['#e8a13c','#c25a4a','#6a7fb0','#2f2620'][i%4],s:.5+Math.random()*.4});
@@ -188,18 +217,19 @@ function spawnStuff(){
 }
 
 // restart the CURRENT level (keeps li)
-function restartLevel(){
+function restartLevel(skipCount){
   camX=0;bob=0;py=0;vy=0;grounded=true;
   levelDodges=0;dodges=0;shake=0;banner="";bannerT=0;flash=0;done=false;
   obstacles=[];aliens=[];judges=[];nextSpawn=1200;nextAlien=1700;nextJudge=2600;forceNoTrash=false;
   treats=[];nextTreat=1200;burritos=0;score=0;coins=0;starT=0;combo=0;pops=[];
-  props=[];nextProp=600;introT=3.2;strikeOut=false;hideEndCard();countPlay();
+  props=[];nextProp=600;introT=3.2;hideEndCard();countPlay();
   drunkT=0;whiskeyT=0;trippyT=0;hyperT=0;canvas.style.filter='';lastFilter='';
-  state='count';cd=3.0;
+  // a retry drops you straight back in; only a fresh level gets the 3-2-1
+  if(skipCount){ state='play'; cd=-1; } else { state='count'; cd=3.0; }
 }
 function die(kind){ if(state!=='play')return;
-  hitKind=kind; hitMsg=OBST[kind]?OBST[kind].msg:"AN ALIEN GOT YOU!";deaths++;strikeOut=(deaths%3===0);
-  best=Math.max(best,dodges); bestScore=Math.max(bestScore,score); state='dead';deadT=2.6;shake=1.3; sHit();
+  hitKind=kind; hitMsg=OBST[kind]?OBST[kind].msg:"AN ALIEN GOT YOU!";deaths++;
+  best=Math.max(best,dodges); bestScore=Math.max(bestScore,score); state='dead';deadT=DEAD_HOLD;shake=1.3; sHit();
   bubbleText=OOPS[Math.floor(Math.random()*OOPS.length)]; bubbleT=1.6; }
 
 // ---------- audio: synth music + SFX (no files) ----------
@@ -362,7 +392,7 @@ function tap(){
   if(state==='splash'){ state='title'; titleT=0; }
   else if(state==='title'){ li=0; restartLevel(); }
   else if(state==='win'){ if(winT<W_END) winT=W_END; else { state='title'; li=0; hideEndCard(); } }
-  else if(state==='dead'){ if(deadT<=0){ const s=strikeOut; hideEndCard(); if(s){li=0;} restartLevel(); } }
+  else if(state==='dead'){ restartLevel(true); }
   else if(state==='play'){
     if(grounded){vy=-jumpPower();grounded=false;jumps=1;sJump();}
     else if(jumps<2){vy=-jumpPower()*0.92;jumps=2;sJump();}
@@ -1284,16 +1314,12 @@ function buildEndCard(){
   if(ag&&ag.addEventListener) ag.addEventListener('click',function(){
     const k=capKind; hideEndCard();
     if(k==='pause'){ paused=false; pauseBtn.textContent='⏸'; }
-    else if(k==='dead'){ restartLevel(); }
-    else if(k==='strike'){ li=0; restartLevel(); }
     else { state='title'; li=0; }
   });
   endCardEl=d; return d;
 }
 const CAP_COPY={
   win   : {pitch:'SAVE YOUR SCORE — GET YOUR NAME ON THE BOARD', again:'PLAY AGAIN',  note:'New art + game drops. No spam, unsubscribe anytime.'},
-  dead  : {pitch:'SAVE YOUR SCORE BEFORE YOU GO AGAIN',          again:'TRY AGAIN',   note:'New art + game drops. No spam, unsubscribe anytime.'},
-  strike: {pitch:'3 STRIKES! ✌️ DROP YOUR EMAIL — BACK TO LEVEL 1', again:'START OVER', note:'Get tips, new levels and art drops in your inbox.'},
   pause : {pitch:'LIKE THIS? GET NEW LEVELS + ART DROPS',        again:'RESUME',      note:'No spam, unsubscribe anytime.'}
 };
 function showCapture(kind){
@@ -1677,7 +1703,7 @@ function frame(now){
   else if(state==='win'){winT+=dt; if(winT>=W_END+1.4) showEndCard(); else hideEndCard();}
   else if(state==='splash'){splashT+=dt; if(splashT>6.2){state='title';titleT=0;}}
   else if(state==='title'){titleT+=dt; if(titleT>7.5){li=0;restartLevel();}}
-  else if(state==='dead'){ if(deadT>0){deadT-=dt; if(deadT<=0) showCapture(strikeOut?'strike':'dead');} }
+  else if(state==='dead'){ deadT-=dt; if(deadT<=0) restartLevel(true); }
   if(shake>0)shake=Math.max(0,shake-dt*3);
   if(bannerT>0)bannerT-=dt;
   if(flash>0)flash=Math.max(0,flash-dt*1.6);
@@ -1747,7 +1773,18 @@ function frame(now){
   }else{ drawWin(gY); }
 
   if(state==='play'||state==='count'||state==='dead'){ drawParticleLayer(2); drawColorWash(); drawSnow(); }
-  if(state==='play'&&introT>0){ drawGoalBanner(L,H*0.3,Math.min(1,introT/0.6)); }
+  if(state==='play'&&introT>0){
+    drawGoalBanner(L,H*0.3,Math.min(1,introT/0.6));
+    if(deaths>=3){                       // struggling? coach them while they run
+      const tip = hitKind==='alien' ? TIPS[1] : TIPS[(deaths-3)%TIPS.length];
+      const tw=Math.min(W*0.94,600);
+      ctx.save();ctx.globalAlpha=Math.min(1,introT/0.6);
+      ctx.fillStyle='#c6ff2a';rr((W-tw)/2,H*0.40,tw,H*0.062,H*0.014);ctx.fill();
+      ctx.strokeStyle='#0a0612';ctx.lineWidth=Math.max(2,H*0.004);ctx.stroke();
+      plain(tip,W/2,H*0.431,H*0.028,'#0a0612');
+      ctx.restore();
+    }
+  }
   const v=ctx.createRadialGradient(W/2,H/2,H*0.34,W/2,H/2,H*0.82);
   v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(10,4,20,.30)');
   ctx.fillStyle=v;ctx.fillRect(-30,-30,W+60,H+60);
@@ -1780,39 +1817,27 @@ function frame(now){
   if(state==='count'){
     ctx.fillStyle='rgba(0,0,0,.42)';ctx.fillRect(-30,-30,W+60,H+60);
     graff('PEACE WALK',W/2,H*0.24,H*0.05,'#ff2d7e','#ffd23e');
-    plain('V4.0',W*0.5+W*0.33,H*0.215,H*0.026,'#c6ff2a');
+    plain('V4.1',W*0.5+W*0.33,H*0.215,H*0.026,'#c6ff2a');
     countNum(cd>2?'3':cd>1?'2':cd>0?'1':'GO!');
     drawGoalBanner(L,H*0.62,1);
     plain('TAP TO JUMP',W/2,H*0.74,H*0.034,'#9fe8ff');
   }
 
   if(state==='dead'){
-    ctx.fillStyle='rgba(0,0,0,.62)';ctx.fillRect(-30,-30,W+60,H+60);
-    const age=2.6-deadT,sc=Math.min(1,age*5),by=Math.sin(age*8)*6;
+    // one quick beat: what hit you, then straight back in. No panels, no asks.
+    const age=DEAD_HOLD-deadT, sc=Math.min(1,age*7), by=Math.sin(age*11)*5;
+    const fade=Math.min(1,age*7)*0.5;
+    ctx.fillStyle='rgba(0,0,0,'+fade+')';ctx.fillRect(-30,-30,W+60,H+60);
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font=Math.round(H*0.2*sc)+'px sans-serif';ctx.globalAlpha=1;ctx.fillStyle='#ffffff';
     ctx.shadowColor='rgba(0,0,0,0.6)';ctx.shadowBlur=H*0.015;
-    if(hitKind!=='laser') ctx.fillText(hitKind==='poop'?'💩':hitKind==='alien'?'👽':'💥',W/2,H*0.32+by);
+    if(hitKind!=='laser') ctx.fillText(hitKind==='poop'?'💩':hitKind==='alien'?'👽':'💥',W/2,H*0.36+by);
     ctx.restore();
     if(hitKind==='laser'){
-      // he stays front and centre, at full strength, over the dim
       drawJudge({x:0,t:2.6,drift:0,ph:0},gY,
-                {cx:W/2, y:H*0.20+by*0.5, scale:1.55*sc, pose:'fire', silent:true});
+                {cx:W/2, y:H*0.24+by*0.5, scale:1.55*sc, pose:'fire', silent:true});
     }
-    graff(hitMsg,W/2,H*0.53,H*0.06,'#ff2d7e','#ffd23e');
-    // dark plate keeps the small lines legible over any art
-    const pw=Math.min(W*0.9,540), px=(W-pw)/2;
-    panel(px,H*0.6,pw,H*0.16);
-    plain('SCORE '+score,W/2,H*0.655,H*0.042,'#ffd23e');
-    plain('BEST '+bestScore,W/2,H*0.71,H*0.034,'#c6ff2a');
-    plain('restarting '+LEVELS[li].name,W/2,H*0.8,H*0.03,'#ffffff');
-    if(deaths>=3){                                   // stuck? coach them
-      const tip = hitKind==='alien' ? TIPS[1] : TIPS[(deaths-3)%TIPS.length];
-      const tw=Math.min(W*0.94,600);
-      ctx.fillStyle='#c6ff2a';rr((W-tw)/2,H*0.855,tw,H*0.07,H*0.015);ctx.fill();
-      ctx.strokeStyle='#0a0612';ctx.lineWidth=Math.max(2,H*0.004);ctx.stroke();
-      plain(tip,W/2,H*0.89,H*0.03,'#0a0612');
-    }
+    graff(hitMsg,W/2,H*0.58,H*0.055,'#ff2d7e','#ffd23e');
   }
   ctx.restore();
 
@@ -1827,6 +1852,9 @@ function frame(now){
   document.getElementById('score').textContent=fxTag+'💰'+coins+' 🌯'+burritos+' · '+levelDodges+'/'+L.target;
   requestAnimationFrame(frame);
 }
+// Seen the intro on this device before? Skip straight to the countdown.
+// First-time visitors still get the full splash — it's the art.
+try{ if(readLocalPlays()>0){ li=0; restartLevel(); } }catch(e){}
 requestAnimationFrame(frame);
 initAudio();
 </script>
